@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the Minal Tandel (emp 72) CL bug fix, the leave date-range guards, the Free/Paid holiday type, the paid-holiday salary cut (/api/salary, /api/salary/my, ICICI and Hexeros sheet downloads, Salary page) and Work Anniversaries (API plus admin and employee dashboards). Backend: 11/11 pytest cases passed. Frontend: all flows passed (admin dashboard card, Holidays Add dialog with Free/Paid, toggling the badge both ways, Salary page Oct 2026 'Paid Hol.' column and gross, employee dashboard card). All test data was cleaned up: holidays are back to the original 8, none has a type field, and no TEST_ leave applications remain.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/leaves/applications/{id}/admin-edit", "issue": "No from/to range guard on leave_dates. If an admin changes from_date/to_date without sending leave_dates, the old leave_dates are kept, so the same date mismatch that caused Minal's case can still happen."},
+      {"endpoint": "POST /api/salary/download-sheet & download-sheet-hexeros", "issue": "The gross formula leaves out left_amount, which GET /api/salary subtracts. Existing issue, not part of this change, but the sheet amount can differ from the Salary page for employees who left mid-month."},
+      {"endpoint": "POST /api/leaves/apply, PUT/DELETE /api/leaves/applications/{id}", "issue": "Employee is looked up by user email. hr@zestbrains.com is shared by emp 56 and emp 101, so a leave applied by 'hr' (emp 101) may be linked to emp 56. Existing issue; lookup should use user.employee_id."},
+      {"endpoint": "GET /api/anniversaries/upcoming", "issue": "Only ValueError is caught when parsing joining_date. A non-string joining_date would raise TypeError and return 500. All 40 current values are 10-char strings, so this is low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Holidays > Add Holiday dialog", "issues": ["Date field uses the browser's native date picker (input type=date) instead of the shadcn Calendar"]},
+      {"screen": "Salary page bank total rows", "issues": ["Zero totals show as '-0' / '+0' (existing cosmetic issue)", "Employees with salary 0 still show '0 1d' under Paid Hol."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_holiday_type_anniv_leave_guard.py", "/app/backend/tests/test_salary_sheet_paid_holiday.py", "/app/test_reports/pytest/pytest_iter9.xml"],
+  "action_items": [
+    "Update /app/memory/test_credentials.md: hr1 (emp 56, Reeman) is an ex-employee and login returns 'Account is inactive'. Use 'hr' / Prashant@zb@101 for employee tests.",
+    "Optional: add the same from/to range guard to admin-edit, and regenerate or validate leave_dates when the range changes",
+    "Optional: subtract left_amount in both salary sheet downloads to match GET /api/salary",
+    "Optional: catch TypeError as well as ValueError in get_upcoming_anniversaries"
+  ],
+  "critical_code_review_comments": [
+    "count_paid_holidays counts paid holidays that fall on weekends too. Probably fine if the business wants that, but confirm.",
+    "server.py is about 7950 lines. The gross salary formula is repeated in 4 places (get_salary, 2 downloads, salary/my) and they have already drifted apart (left_amount). Move it into one shared helper."
+  ],
+  "updated_files": ["/app/backend/tests/test_holiday_type_anniv_leave_guard.py", "/app/backend/tests/test_salary_sheet_paid_holiday.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. Temporary holidays TEST_PaidHol, TEST_PaidSheet and TEST_UI_PaidHol on 2026-10-14 were created and deleted. A temporary TEST_guard_approve leave (2027-01-12, user hr) was created and deleted while still pending. No real leave was approved or rejected, and no existing holiday was toggled.",
+  "test_credentials": "Admin renish/Zb@0075588 works. hr1 is inactive (ex-employee). Used hr/Prashant@zb@101 for employee tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "GET /api/attendance returns {attendance: {emp_id: {day: code}}}. GET /api/salary returns {salary_data: [...]}. Emp 72: Nov 3 = P, Mar 11 = CL. Verified one paid holiday on 2026-10-14: Aatmik (60) 38000-200-1225.81 = 36574.19 on both the UI and the API. Sheet downloads go down by per_day.",
+  "rca of the issue": "Minal's application stored from/to as 2026-03-11 (which matches her reason), but leave_dates / leave_records had 2026-11-03, a day/month swap. The backend never checked that leave_dates fall inside from/to, so the wrong date was accepted and shown as CL on Nov 3. The data has been corrected (verified in the DB and via the API). The new guards in apply and approve reject this case (verified 400). A DB scan found no other application or record with dates outside its range. Remaining gap: the admin-edit path has no guard."
+}

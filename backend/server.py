@@ -3017,6 +3017,9 @@ async def admin_edit_leave_application(leave_id: str, leave_update: AdminLeaveAp
     old_leave_dates = leave_app.get("leave_dates", [])
     new_leave_dates = [ld.dict() for ld in leave_update.leave_dates] if leave_update.leave_dates else old_leave_dates
     new_status = leave_update.status if leave_update.status else old_status
+    outside = [ld["date"] for ld in new_leave_dates if not (leave_update.from_date <= ld["date"] <= leave_update.to_date)]
+    if outside:
+        raise HTTPException(status_code=400, detail=f"Leave date(s) {', '.join(outside)} are outside {leave_update.from_date} to {leave_update.to_date}. Update the dates too.")
     
     # Calculate leave balance changes if status is approved or was approved
     if old_status == "approved" or new_status == "approved":

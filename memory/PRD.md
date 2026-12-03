@@ -83,3 +83,14 @@ React 18 (CRA) · FastAPI · MongoDB (Motor) · FPDF2 · Poppins font · Tailwin
 - `/app/frontend/src/pages/admin/Clients.js`
 - `/app/frontend/src/pages/admin/Invoices.js`
 - `/app/frontend/src/components/layout/Layout.js`
+
+## Changelog — Dec 2026
+- Fixed Minal Tandel (emp 72) wrong CL on 3 Nov 2026: her 11 Mar 2026 leave had its date stored with day/month swapped. Data corrected; apply, approve and admin-edit now reject leave dates outside the applied range.
+- Holidays: Free / Paid type (Paid = one day's salary cut per paid holiday within the employment period). Applied to /salary, /salary/my and both salary sheet downloads; Salary page has a "Paid Hol." column. Type badge on Holidays page can be clicked to switch.
+- Dashboard: Work Anniversaries card (next 30 days, from joining_date) on admin and employee dashboards. GET /api/anniversaries/upcoming
+- Lint cleanup: bare excepts replaced, unused fastapi `status` import removed.
+
+## Pending
+- Sandwich leave rule question (Milan, 13–17 Jul 2026 Mon–Fri leave): current rule only charges weekends BETWEEN two leave blocks. Waiting on user to confirm whether the weekends around a full-week leave should be charged.
+- Helpdesk Expense → Google Sheets (Apps Script side) still waiting on user logs.
+- Known minor: salary sheet downloads leave out left_amount (Salary page includes it); leave apply looks up employee by email (shared hr@ email).
