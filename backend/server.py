@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Query, Body, BackgroundTasks
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query, Body, BackgroundTasks
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
@@ -8,7 +8,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import List, Optional
+from typing import List, Literal, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
 from passlib.context import CryptContext
@@ -78,6 +78,14 @@ def _chain_triggers_sandwich(statuses):
     first_leave = leave_positions[0]
     last_leave = leave_positions[-1]
     return first_leave > 0 and last_leave < len(statuses) - 1
+def count_paid_holidays(holidays_list, joining_dt=None, last_working_str=""):
+    """Paid holidays in the list that fall within the employee's working period (salary is cut for these)"""
+    join_str = joining_dt.strftime("%Y-%m-%d") if joining_dt else ""
+    lwd = (last_working_str or "")[:10]
+    return sum(
+        1 for h in holidays_list
+        if h.get("type") == "paid" and h["date"] >= join_str and (not lwd or h["date"] <= lwd)
+    )
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -256,6 +264,10 @@ class HolidayCreate(BaseModel):
     name: str
     date: str
     description: Optional[str] = ""
+    type: Literal["free", "paid"] = "free"
+
+class HolidayTypeUpdate(BaseModel):
+    type: Literal["free", "paid"]
 
 class Holiday(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -1073,7 +1085,7 @@ async def get_projects(user: dict = Depends(get_current_user)):
         # Extract numeric part from project code (e.g., "zb_new_100" -> 100)
         try:
             num = int(code.split("_")[-1])
-        except:
+        except Exception:
             num = 0
         
         # "new" should come before "old", so we use 0 for new, 1 for old
@@ -1174,7 +1186,7 @@ async def get_pm_projects_view(user: dict = Depends(get_current_user)):
         code = project.get("project_code", "")
         try:
             num = int(code.split("_")[-1])
-        except:
+        except Exception:
             num = 0
         if "new" in code.lower():
             return (0, -num)
@@ -1276,7 +1288,7 @@ async def get_team_projects_view(user: dict = Depends(get_current_user)):
         code = project.get("project_code", "")
         try:
             num = int(code.split("_")[-1])
-        except:
+        except Exception:
             num = 0
         if "new" in code.lower():
             return (0, -num)
@@ -1395,7 +1407,7 @@ def send_project_notification_email_sync(project: dict):
     finally:
         try:
             sync_client.close()
-        except:
+        except Exception:
             pass
 
 
@@ -2886,6 +2898,9 @@ async def apply_leave(leave: LeaveApplication, user: dict = Depends(get_current_
         )
         # Store the leave dates info for display
         leave_dates_info = [{"date": ld.date, "day_type": ld.day_type} for ld in leave.leave_dates]
+        outside = [ld["date"] for ld in leave_dates_info if not (leave.from_date <= ld["date"] <= leave.to_date)]
+        if outside:
+            raise HTTPException(status_code=400, detail=f"Leave date(s) {', '.join(outside)} are outside {leave.from_date} to {leave.to_date}")
     else:
         # Fallback to date range calculation
         from_date = datetime.fromisoformat(leave.from_date)
@@ -3036,6 +3051,9 @@ async def admin_edit_leave_application(leave_id: str, leave_update: AdminLeaveAp
     old_leave_dates = leave_app.get("leave_dates", [])
     new_leave_dates = [ld.dict() for ld in leave_update.leave_dates] if leave_update.leave_dates else old_leave_dates
     new_status = leave_update.status if leave_update.status else old_status
+    outside = [ld["date"] for ld in new_leave_dates if not (leave_update.from_date <= ld["date"] <= leave_update.to_date)]
+    if outside:
+        raise HTTPException(status_code=400, detail=f"Leave date(s) {', '.join(outside)} are outside {leave_update.from_date} to {leave_update.to_date}. Update the dates too.")
     
     # Calculate leave balance changes if status is approved or was approved
     if old_status == "approved" or new_status == "approved":
@@ -3324,7 +3342,7 @@ async def get_my_leave_details(user: dict = Depends(get_current_user)):
                     leave_date = leave_date.replace(tzinfo=None)
                 if year_start <= leave_date <= year_end:
                     year_leaves.append(l)
-            except:
+            except Exception:
                 continue
         
         monthly_leaves = defaultdict(lambda: {"pl": [], "cl": [], "pl_total": 0, "cl_total": 0})
@@ -3350,7 +3368,7 @@ async def get_my_leave_details(user: dict = Depends(get_current_user)):
                 else:
                     monthly_leaves[month_key]["cl"].append(leave_entry)
                     monthly_leaves[month_key]["cl_total"] += record["leave_days"]
-            except:
+            except Exception:
                 continue
         
         sorted_months = sorted(
@@ -3447,7 +3465,7 @@ async def get_employee_yearwise_leaves(emp_id: str, user: dict = Depends(get_cur
                     leave_date = leave_date.replace(tzinfo=None)
                 if year_start <= leave_date <= year_end:
                     year_leaves.append(l)
-            except:
+            except Exception:
                 continue
         
         # Group by month
@@ -3474,7 +3492,7 @@ async def get_employee_yearwise_leaves(emp_id: str, user: dict = Depends(get_cur
                 else:
                     monthly_leaves[month_key]["cl"].append(leave_entry)
                     monthly_leaves[month_key]["cl_total"] += record["leave_days"]
-            except:
+            except Exception:
                 continue
         
         # Sort months
@@ -3685,6 +3703,11 @@ async def approve_leave(leave_id: str, approval: LeaveApproval, user: dict = Dep
         raise HTTPException(status_code=404, detail="Leave application not found")
     
     now = get_ist_now_iso()
+    
+    if approval.leave_dates:
+        outside = [ld.date for ld in approval.leave_dates if not (leave_app["from_date"] <= ld.date <= leave_app["to_date"])]
+        if outside:
+            raise HTTPException(status_code=400, detail=f"Leave date(s) {', '.join(outside)} are outside the applied range {leave_app['from_date']} to {leave_app['to_date']}")
     
     # Determine final status based on leave_dates
     # All approved → "approved", All rejected → "rejected"
@@ -4405,7 +4428,7 @@ async def get_admin_dashboard_analytics(user: dict = Depends(require_role(["admi
                             on_time_projects.append(project)
                     else:
                         on_time_projects.append(project)
-                except:
+                except Exception:
                     on_time_projects.append(project)
             else:
                 on_time_projects.append(project)
@@ -4480,7 +4503,7 @@ async def get_admin_dashboard_analytics(user: dict = Depends(require_role(["admi
                             completed_count += 1
                             if project in late_projects:
                                 delayed_count += 1
-                    except:
+                    except Exception:
                         continue
         
         monthly_trends.append({
@@ -4582,7 +4605,7 @@ async def get_employee_dashboard_analytics(user: dict = Depends(get_current_user
                         if completed_date <= end_date:
                             on_time_projects += 1
                         # Don't add to late_projects here - already counted as completed
-                except:
+                except Exception:
                     on_time_projects += 1
             else:
                 on_time_projects += 1
@@ -4621,7 +4644,7 @@ async def get_employee_dashboard_analytics(user: dict = Depends(get_current_user
                                     end_date = end_date.replace(tzinfo=None)
                                 if updated_date > end_date:
                                     late_count += 1
-                    except:
+                    except Exception:
                         continue
         
         monthly_trends.append({
@@ -4685,7 +4708,7 @@ async def get_employee_dashboard_analytics(user: dict = Depends(get_current_user
             "pl_taken": pl_taken,
             "cl_taken": cl_taken
         }
-    except:
+    except Exception:
         leave_data = {"available_pl": 16, "pl_taken": 0, "cl_taken": 0}
     
     return {
@@ -4747,10 +4770,18 @@ async def create_holiday(holiday: HolidayCreate, user: dict = Depends(require_ro
         "name": holiday.name,
         "date": holiday.date,
         "description": holiday.description or "",
+        "type": holiday.type,
         "created_at": get_ist_now_iso()
     }
     await db.holidays.insert_one(holiday_doc)
     return {k: v for k, v in holiday_doc.items() if k != "_id"}
+
+@api_router.put("/holidays/{holiday_id}/type")
+async def update_holiday_type(holiday_id: str, data: HolidayTypeUpdate, user: dict = Depends(require_role(["admin", "hr"]))):
+    result = await db.holidays.update_one({"id": holiday_id}, {"$set": {"type": data.type}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Holiday not found")
+    return await db.holidays.find_one({"id": holiday_id}, {"_id": 0})
 
 @api_router.delete("/holidays/{holiday_id}")
 async def delete_holiday(holiday_id: str, user: dict = Depends(require_role(["admin", "hr"]))):
@@ -4802,6 +4833,40 @@ async def get_upcoming_birthdays(user: dict = Depends(get_current_user)):
             continue
     
     # Sort by days until birthday
+    upcoming.sort(key=lambda x: x["days_until"])
+    return upcoming
+
+@api_router.get("/anniversaries/upcoming")
+async def get_upcoming_anniversaries(user: dict = Depends(get_current_user)):
+    """Work anniversaries (next 30 days) based on employee joining_date"""
+    today = get_ist_now().date()
+    upcoming = []
+    async for emp in db.employees.find(
+        {"status": "active", "joining_date": {"$nin": [None, ""]}},
+        {"_id": 0, "employee_id": 1, "name": 1, "joining_date": 1}
+    ):
+        try:
+            joined = datetime.fromisoformat(emp["joining_date"][:10]).date()
+        except ValueError:
+            continue
+        for yr in (today.year, today.year + 1):
+            try:
+                anniv = joined.replace(year=yr)
+            except ValueError:  # Feb 29 joiners
+                anniv = joined.replace(year=yr, day=28)
+            if anniv >= today:
+                break
+        years = anniv.year - joined.year
+        days_until = (anniv - today).days
+        if years >= 1 and days_until <= 30:
+            upcoming.append({
+                "employee_id": emp["employee_id"],
+                "name": emp["name"],
+                "joining_date": emp["joining_date"],
+                "upcoming_date": anniv.isoformat(),
+                "years": years,
+                "days_until": days_until
+            })
     upcoming.sort(key=lambda x: x["days_until"])
     return upcoming
 
@@ -5018,7 +5083,7 @@ async def get_attendance(year: int, month: int, user: dict = Depends(require_rol
                 emp_joining_date = datetime.fromisoformat(joining_date_str.replace('Z', '+00:00'))
                 if emp_joining_date.tzinfo is not None:
                     emp_joining_date = emp_joining_date.replace(tzinfo=None)
-            except:
+            except Exception:
                 emp_joining_date = None
         
         # Get last working date for ex-employees
@@ -5031,7 +5096,7 @@ async def get_attendance(year: int, month: int, user: dict = Depends(require_rol
                     lwd = lwd.replace(tzinfo=None)
                 if lwd.year == year and lwd.month == month:
                     emp_last_working_day = lwd.day
-            except:
+            except Exception:
                 pass
         
         for day in dates:
@@ -5384,7 +5449,7 @@ async def get_salary(year: int, month: int, user: dict = Depends(require_role(["
                 elif emp_joining_date.year > year or (emp_joining_date.year == year and emp_joining_date.month > month):
                     # Employee hasn't joined yet in this month
                     not_joined_days = num_days
-            except:
+            except Exception:
                 pass
 
         # Ex-employee: calculate days after last working date as deduction
@@ -5397,7 +5462,7 @@ async def get_salary(year: int, month: int, user: dict = Depends(require_role(["
                     lwd = lwd.replace(tzinfo=None)
                 if lwd.year == year and lwd.month == month:
                     left_days = num_days - lwd.day  # Days after last working date
-            except:
+            except Exception:
                 pass
 
         try:
@@ -5533,9 +5598,11 @@ async def get_salary(year: int, month: int, user: dict = Depends(require_role(["
         late_coming_amount = round(per_day * late_coming_deduction_days, 2)
         not_joined_amount = round(per_day * not_joined_days, 2)  # Deduction for days before joining
         left_amount = round(per_day * left_days, 2)  # Deduction for days after leaving
+        paid_holiday_days = count_paid_holidays(holidays_list, emp_joining_date, last_working_date_str)
+        paid_holiday_amount = round(per_day * paid_holiday_days, 2)
         per_hour = (per_day / 8.5) if per_day > 0 else 0
         extra_hours_amount = round(per_hour * extra_hours, 2)
-        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount - left_amount + ot_amount + other_income + extra_hours_amount, 2)
+        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount - left_amount - paid_holiday_amount + ot_amount + other_income + extra_hours_amount, 2)
 
         # Till Date Salary: what to pay if employee leaves today
         if is_current_month:
@@ -5571,6 +5638,8 @@ async def get_salary(year: int, month: int, user: dict = Depends(require_role(["
             "not_joined_amount": not_joined_amount,
             "left_days": left_days,
             "left_amount": left_amount,
+            "paid_holiday_days": paid_holiday_days,
+            "paid_holiday_amount": paid_holiday_amount,
             "last_working_date": last_working_date_str,
             "employee_status": emp.get("status", "active"),
             "other_income": other_income,
@@ -5829,29 +5898,29 @@ async def download_salary_sheet(
                     not_joined_days = emp_joining_date.day - 1
                 elif emp_joining_date.year > request.year or (emp_joining_date.year == request.year and emp_joining_date.month > request.month):
                     not_joined_days = num_days
-            except:
+            except Exception:
                 pass
         
         # Get base values
         try:
             salary = float(emp.get("salary") or 0)
-        except:
+        except Exception:
             salary = 0
         try:
             pt = float(emp.get("pt") or 0)
-        except:
+        except Exception:
             pt = 0
         try:
             esic = float(emp.get("esic") or 0)
-        except:
+        except Exception:
             esic = 0
         try:
             epf = float(emp.get("epf") or 0)
-        except:
+        except Exception:
             epf = 0
         try:
             cpf = float(emp.get("cpf") or 0)
-        except:
+        except Exception:
             cpf = 0
         
         adj = adjustments_map.get(emp_id, {})
@@ -5949,10 +6018,11 @@ async def download_salary_sheet(
         sandwich_amount = round(per_day * sandwich_count, 2)
         late_coming_amount = round(per_day * late_coming_deduction_days, 2)
         not_joined_amount = round(per_day * not_joined_days, 2)
+        paid_holiday_amount = round(per_day * count_paid_holidays(holidays_list, emp_joining_date, emp.get("last_working_date", "")), 2)
         per_hour = (per_day / 8.5) if per_day > 0 else 0
         extra_hours_amount = round(per_hour * extra_hours, 2)
         
-        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount + ot_amount + other_income + extra_hours_amount, 2)
+        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount - paid_holiday_amount + ot_amount + other_income + extra_hours_amount, 2)
         
         # Skip if gross salary is 0 or negative
         if gross_salary <= 0:
@@ -6170,29 +6240,29 @@ async def download_hexeros_salary_sheet(
                     not_joined_days = emp_joining_date.day - 1
                 elif emp_joining_date.year > request.year or (emp_joining_date.year == request.year and emp_joining_date.month > request.month):
                     not_joined_days = num_days
-            except:
+            except Exception:
                 pass
         
         # Get base values
         try:
             salary = float(emp.get("salary") or 0)
-        except:
+        except Exception:
             salary = 0
         try:
             pt = float(emp.get("pt") or 0)
-        except:
+        except Exception:
             pt = 0
         try:
             esic = float(emp.get("esic") or 0)
-        except:
+        except Exception:
             esic = 0
         try:
             epf = float(emp.get("epf") or 0)
-        except:
+        except Exception:
             epf = 0
         try:
             cpf = float(emp.get("cpf") or 0)
-        except:
+        except Exception:
             cpf = 0
         
         per_day = salary / num_days if num_days > 0 else 0
@@ -6216,6 +6286,7 @@ async def download_hexeros_salary_sheet(
         
         # Not joined amount
         not_joined_amount = round(not_joined_days * per_day, 2)
+        paid_holiday_amount = round(per_day * count_paid_holidays(holidays_list, emp_joining_date, emp.get("last_working_date", "")), 2)
         
         # OT calculation
         ot_hours = 0
@@ -6234,7 +6305,7 @@ async def download_hexeros_salary_sheet(
         extra_hours_amount = round(extra_hours * per_hour, 2)
         
         # Gross salary calculation
-        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount + ot_amount + other_income + extra_hours_amount, 2)
+        gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount - paid_holiday_amount + ot_amount + other_income + extra_hours_amount, 2)
         
         # Skip if gross salary is 0 or negative
         if gross_salary <= 0:
@@ -6469,7 +6540,7 @@ async def get_my_attendance(year: int, month: int, user: dict = Depends(require_
             emp_joining_date = datetime.fromisoformat(joining_date_str.replace('Z', '+00:00'))
             if emp_joining_date.tzinfo is not None:
                 emp_joining_date = emp_joining_date.replace(tzinfo=None)
-        except:
+        except Exception:
             emp_joining_date = None
     
     # Get holidays
@@ -6636,7 +6707,7 @@ async def get_my_salary(year: int, month: int, user: dict = Depends(require_role
             elif emp_joining_date.year > year or (emp_joining_date.year == year and emp_joining_date.month > month):
                 # Employee hasn't joined yet in this month
                 not_joined_days = num_days
-        except:
+        except Exception:
             pass
 
     holidays_list = await db.holidays.find({"date": {"$gte": start_date, "$lte": end_date}}, {"_id": 0}).to_list(None)
@@ -6801,9 +6872,11 @@ async def get_my_salary(year: int, month: int, user: dict = Depends(require_role
     sandwich_amount = round(per_day * sandwich_count, 2)
     late_coming_amount = round(per_day * late_coming_deduction_days, 2)
     not_joined_amount = round(per_day * not_joined_days, 2)  # Deduction for days before joining
+    paid_holiday_days = count_paid_holidays(holidays_list, emp_joining_date, employee.get("last_working_date", ""))
+    paid_holiday_amount = round(per_day * paid_holiday_days, 2)
     per_hour = (per_day / 8.5) if per_day > 0 else 0
     extra_hours_amount = round(per_hour * extra_hours, 2)
-    gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount + ot_amount + other_income + extra_hours_amount, 2)
+    gross_salary = round(salary - pt - esic - epf - cpf - cl_amount - sandwich_amount - late_coming_amount - not_joined_amount - paid_holiday_amount + ot_amount + other_income + extra_hours_amount, 2)
 
     if is_current_month:
         future_days = num_days - today.day
@@ -6827,6 +6900,7 @@ async def get_my_salary(year: int, month: int, user: dict = Depends(require_role
         "late_coming_amount": late_coming_amount,
         "not_joined_days": not_joined_days,
         "not_joined_amount": not_joined_amount,
+        "paid_holiday_days": paid_holiday_days, "paid_holiday_amount": paid_holiday_amount,
         "other_income": other_income, "extra_hours": extra_hours,
         "extra_hours_amount": extra_hours_amount,
         "gross_salary": gross_salary,

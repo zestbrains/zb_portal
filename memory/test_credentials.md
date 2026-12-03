@@ -5,7 +5,7 @@
 - **Password**: Zb@0075588
 
 ## Employee - Reeman Saiyed (emp 56)
-- **Username**: hr1 (email hr@zestbrains.com is shared with emp 101, use username instead)
+- **Username**: hr1 (NOTE: currently inactive ex-employee; use hr instead) (email hr@zestbrains.com is shared with emp 101, use username instead)
 - **Password**: Reeman@zb@56
 - **Note**: Account currently returns "Account is inactive" during login (as of Feb 2026). Use hr/Prashant@zb@101 for employee flows.
 

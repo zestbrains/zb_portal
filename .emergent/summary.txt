@@ -1,18 +1,314 @@
-<analysis>pdfplumberserver.pyserver.pywithdrawal_amountdeposit_amountamountserver.py/api/clients/api/invoicesfpdf2lucide-reactX/app/scripts/leave_dedupe.pypdfplumberAttributeError: module 'bcrypt' has no attribute '__about__'passlib
-/app/
-├── backend/
-│   ├── server.py                   # Main FastAPI file (>7700 lines, NEEDS REFACTOR)
-│   ├── invoice_generator.py        # Generates PDFs using fpdf2
-│   ├── bank_statement_parser.py    # Parses PDFs using pdfplumber + FX API
-│   ├── zestbrains_logo.png         
-│   └── ...
-├── frontend/
-│   ├── src/
-│   │   ├── pages/
-│   │   │   ├── admin/        
-│   │   │   │   ├── Clients.js      # New
-│   │   │   │   ├── Invoices.js     # New (Massive file: Tabs for Export, GST, Statements, Send Mail, Helpdesk)
-│   │   │   │   └── ...
-├── scripts/
-│   └── leave_dedupe.py             # Utility to clean up DB duplicates
-gridfsfpdf2pdfplumberclientsinvoicesstatement_foldersstatement_filesfs.filesfs.chunkspdfplumberpdf2imagefpdf2Pillow/app/backend/server.py/app/frontend/src/pages/admin/Invoices.js/app/backend/invoice_generator.py/app/backend/bank_statement_parser.py/app/backend/server.py/app/frontend/src/pages/admin/Invoices.jsPOST /api/invoices/parse-bank-statementPOST /api/invoices/send-mailPOST /api/statement-files/uploadPOST /api/invoices/bulk-delete/app/test_reports/iteration_8.json/app/memory/PRD.mdask_humanserver.pyrenishZb@0075588grepserver.py/app/backend/server.pyClassify for sandwich: full day leave or present</analysis>
+<analysis>Here is the handover summary based on the provided LLM message history:
+
+**original_problem_statement**: 
+The user requested extensive enhancements to the HR Portal, primarily focusing on building a robust Invoicing and Bank Statement reconciliation system. Product requirements included: a Client module, Invoice module with FPDF generation, parsing ICICI Bank statements to auto-generate invoices, live INR to USD conversion, GridFS-based Statement file management, bulk email sending, and a Helpdesk integration to push parsed bank statement data (Income/Expense) directly to Google Sheets via Webhooks.
+
+**User's preferred language**: English (INSTRUCT next agent to respond in English only)
+
+**what currently exists?**: 
+A highly complex FastAPI + React + MongoDB HR Portal. Features include Attendance, Sandwich Leave tracking, Employee management, Project SMTP email notifications, Client Management, Invoice auto-generation (FPDF), Bank Statement Parsing (usage: pdfplumber [-h] [--structure | --structure-text]
+                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
+                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
+                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
+                  [--laparams LAPARAMS] [--precision PRECISION]
+                  [--pages PAGES [PAGES ...]] [--indent INDENT]
+                  [infile]
+
+positional arguments:
+  infile
+
+options:
+  -h, --help            show this help message and exit
+  --structure           Write the structure tree as JSON. All other arguments
+                        except --pages, --laparams, and --indent will be
+                        ignored
+  --structure-text      Write the structure tree as JSON including text
+                        contents. All other arguments except --pages,
+                        --laparams, and --indent will be ignored
+  --format {csv,json,text}
+  --types TYPES [TYPES ...]
+  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
+                        Include *only* these object attributes in output.
+  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
+                        Exclude these object attributes from output.
+  --laparams LAPARAMS
+  --precision PRECISION
+  --pages PAGES [PAGES ...]
+  --indent INDENT       Indent level for JSON pretty-printing.), live FX rates (Frankfurter API), GridFS file storage, and an Apps Script Webhook integration for Google Sheets.
+
+**Last working item**: 
+    - Last item agent was working: Investigating a Sandwich Leave logic bug/query. The user reported that an employee (Milan) took leave from July 13th to July 17th (Monday-Friday, between two weekends), and asked why it is/isn't being calculated correctly as a sandwich leave. The agent had just grepped the  for the sandwich leave logic but did not provide an answer before the context ended.
+    - Status: IN PROGRESS
+    - Agent Testing Done: N
+    - Which testing method agent to use? backend testing agent (to verify sandwich leave calculation logic via pytest) or python -c
+    - User Testing Done: N
+
+**All Pending/In progress Issue list**: 
+  Issue 1: Sandwich Leave calculation for July 13-17 (P0)
+  Issue 2: Helpdesk Expense PDF to Google Sheets failing (P1)
+  Issue 3: Weekend working hours taking too much time to load (P2)
+  
+  Issues Detail:
+  - Issue 1: 
+     - Attempted fixes: Agent pulled up the code references for sandwich leave but hasn't analyzed them yet.
+     - Next debug checklist: Check  leave calculation logic. A Mon-Fri leave (5 days) between two weekends might not trigger a sandwich depending on the specific company policy defined in the code (e.g., does sandwich require leaves on *both* sides of a single weekend, or does a continuous block bounded by weekends count?). Clarify the logic to the user and fix if it's an actual bug.
+     - Why fix this issue and what will be achieved with the fix?: Ensures accurate payroll and leave balance deductions.
+     - Status: IN PROGRESS
+     - Is recurring issue?: N
+     - Should Test frontend/backend/both after fix?: Backend
+     - Blocked on other issue: None
+
+  - Issue 2: 
+     - Attempted fixes: Agent provided a Google Apps Script to write bank statement rows to a Google Sheet. Income works, but Expense (Withdrawal) parsing results in missing remarks and dates defaulting to the year 1900 in Sheets. Agent added number/date formatting to the Apps Script, but the user reported it still isn't working.
+     - Next debug checklist: The backend parser  correctly extracts 36 expense rows. The issue is purely in the Apps Script or Google Sheets formatting/permissions. Ask the user for the Apps Script Executions Log payload to verify what the backend is sending, or provide a robust CSV fallback.
+     - Why fix this issue and what will be achieved with the fix?: Completes the Helpdesk Income/Expense tracking loop.
+     - Status: BLOCKED (Waiting on user logs)
+     - Is recurring issue?: Y
+     - Should Test frontend/backend/both after fix?: Both (or manual via user)
+     - Blocked on other issue: None
+
+  - Issue 3: 
+     - Attempted fixes: Previous agent checked API response times (<0.3s). 
+     - Next debug checklist: Wait for user to clarify what specifically is slow.
+     - Why fix this issue and what will be achieved with the fix?: Better UX.
+     - Status: USER VERIFICATION PENDING
+     - Is recurring issue?: Y
+     - Should Test frontend/backend/both after fix?: Both
+     - Blocked on other issue: User clarification
+
+**In progress Task List**: 
+  None
+
+**Upcoming and Future Tasks**:
+    Upcoming Tasks:
+    - P1: Add a per-row edit option in the Helpdesk popup so users can fix wrong dates/remarks before pushing to Google Sheets.
+    - P2: Configure dynamic thresholds for Late Coming salary deductions (currently hardcoded).
+    - P2: Bulk bank assignment for employees.
+    
+    Future Tasks:
+    - P2: Refactor  (>7700 lines) by breaking routes, models, and background tasks into separate modular folders.
+
+**Completed work in this session**:
+- Built Client Module (CRUD & UI) (DONE)
+- Built Invoices Module (CRUD, UI, Tabs) (DONE)
+- Developed custom Invoice PDF Generation matching user reference (Logo, Purple theme, Footer compliance) (DONE)
+- Fixed View Full Work History crash in Projects (missing  import) (DONE)
+- Wrote and applied  script to clean up legacy duplicate leave entries in MongoDB (DONE)
+- Built  using usage: pdfplumber [-h] [--structure | --structure-text]
+                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
+                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
+                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
+                  [--laparams LAPARAMS] [--precision PRECISION]
+                  [--pages PAGES [PAGES ...]] [--indent INDENT]
+                  [infile]
+
+positional arguments:
+  infile
+
+options:
+  -h, --help            show this help message and exit
+  --structure           Write the structure tree as JSON. All other arguments
+                        except --pages, --laparams, and --indent will be
+                        ignored
+  --structure-text      Write the structure tree as JSON including text
+                        contents. All other arguments except --pages,
+                        --laparams, and --indent will be ignored
+  --format {csv,json,text}
+  --types TYPES [TYPES ...]
+  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
+                        Include *only* these object attributes in output.
+  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
+                        Exclude these object attributes from output.
+  --laparams LAPARAMS
+  --precision PRECISION
+  --pages PAGES [PAGES ...]
+  --indent INDENT       Indent level for JSON pretty-printing. to extract ICICI Income/Expense rows (DONE)
+- Added Auto-Invoice creation directly from parsed Bank Statement rows (DONE)
+- Integrated Frankfurter API for live INR to USD FX conversion on transaction dates (DONE)
+- Added Bulk Delete for invoices with automatic, contiguous ID renumbering (DONE)
+- Created Statements Module using GridFS for folder/file uploads (DONE)
+- Built Send Mail module to bundle invoices and statements via Project SMTP (DONE)
+- Built Helpdesk tab UI and Google Apps Script webhook integration for Google Sheets (DONE)
+
+**Earlier issues found/mentioned but not fixed**:
+- None explicitly other than the ones listed in pending.
+
+**Known issue recurrence from previous fork**:
+  - Issue recurrence in previous fork: 
+  - Recurrence count: High
+  - Status: RESOLVED/IGNORED (It is a non-fatal warning from  on startup. Do not waste time trying to fix it).
+
+**Code Architecture**:
+
+
+**Key Technical Concepts**:
+React.js (Frontend), FastAPI (Backend), MongoDB (Database),  (PDF Generation), usage: pdfplumber [-h] [--structure | --structure-text]
+                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
+                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
+                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
+                  [--laparams LAPARAMS] [--precision PRECISION]
+                  [--pages PAGES [PAGES ...]] [--indent INDENT]
+                  [infile]
+
+positional arguments:
+  infile
+
+options:
+  -h, --help            show this help message and exit
+  --structure           Write the structure tree as JSON. All other arguments
+                        except --pages, --laparams, and --indent will be
+                        ignored
+  --structure-text      Write the structure tree as JSON including text
+                        contents. All other arguments except --pages,
+                        --laparams, and --indent will be ignored
+  --format {csv,json,text}
+  --types TYPES [TYPES ...]
+  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
+                        Include *only* these object attributes in output.
+  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
+                        Exclude these object attributes from output.
+  --laparams LAPARAMS
+  --precision PRECISION
+  --pages PAGES [PAGES ...]
+  --indent INDENT       Indent level for JSON pretty-printing. (PDF Text Extraction), GridFS (File Storage), Google Apps Script (Webhooks).
+
+**key DB schema**:
+  - : {id, name, address, country, city, extra_params}
+  - : {id, invoice_number, type, invoice_date, bank_id, client_id, currency, items[], total, remarks}
+  - : {id, name, created_at, created_by, remarks}
+  -  / : GridFS tables storing PDF statements.
+
+**changes in tech stack**:
+  - Added usage: pdfplumber [-h] [--structure | --structure-text]
+                  [--format {csv,json,text}] [--types TYPES [TYPES ...]]
+                  [--include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]]
+                  [--exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]]
+                  [--laparams LAPARAMS] [--precision PRECISION]
+                  [--pages PAGES [PAGES ...]] [--indent INDENT]
+                  [infile]
+
+positional arguments:
+  infile
+
+options:
+  -h, --help            show this help message and exit
+  --structure           Write the structure tree as JSON. All other arguments
+                        except --pages, --laparams, and --indent will be
+                        ignored
+  --structure-text      Write the structure tree as JSON including text
+                        contents. All other arguments except --pages,
+                        --laparams, and --indent will be ignored
+  --format {csv,json,text}
+  --types TYPES [TYPES ...]
+  --include-attrs INCLUDE_ATTRS [INCLUDE_ATTRS ...]
+                        Include *only* these object attributes in output.
+  --exclude-attrs EXCLUDE_ATTRS [EXCLUDE_ATTRS ...]
+                        Exclude these object attributes from output.
+  --laparams LAPARAMS
+  --precision PRECISION
+  --pages PAGES [PAGES ...]
+  --indent INDENT       Indent level for JSON pretty-printing., , , , usage: pypdfium2 [-h] [-v]
+                 {arrange,attachments,extract-images,extract-text,imgtopdf,pageobjects,pdfinfo,fonts,default-fonts,render,tile,toc}
+                 ...
+
+pypdfium2 is a Python binding to PDFium, a PDF processing library.
+This is the command-line interface. Invoke as `pypdfium2` or `python -m pypdfium2_cli`.
+
+pypdfium2's CLI mainly serves testing purposes, similar to pdfium_test upstream.
+It is not meant as a feature-complete PDF toolkit for end users.
+There are no API stability promises; backward incompatible changes may be made.
+
+Environment variables:
+- PYPDFIUM_LOGLEVEL {debug,info,warning,error,critical} = debug
+  Controls the logging level.
+- DEBUG_AUTOCLOSE {debug,warning,critical} = warning
+  How much info to print about (auto-)closing of PDFium objects.
+- DEBUG_UNSUPPORTED {0,1} = 1
+  Whether to enable or disable the unsupported feature handler.
+- DEBUG_SYSFONTS {0,1} = 0
+  Whether to install a sysfont listener.
+
+positional arguments:
+  {arrange,attachments,extract-images,extract-text,imgtopdf,pageobjects,pdfinfo,fonts,default-fonts,render,tile,toc}
+    arrange             Rearrange/merge documents
+    attachments         List/extract/edit embedded files
+    extract-images      Extract images
+    extract-text        Extract text
+    imgtopdf            Convert images to PDF
+    pageobjects         Print info on pageobjects
+    pdfinfo             Print info on document and pages
+    fonts               List a document's fonts
+    default-fonts       Dump info about default fonts
+    render              Rasterize pages
+    tile                Tile pages (N-up)
+    toc                 Print table of contents
+
+options:
+  -h, --help            show this help message and exit
+  -v, --version         show program's version number and exit dependencies.
+  - Implemented MongoDB GridFS for robust file storage.
+
+**All files of reference**: 
+  - 
+  - 
+  - 
+  - 
+  - 
+
+**Areas that need refactoring**: 
+  -  is critically bloated (~7700 lines). Route handlers should be moved to a  directory.
+
+**key api endpoints**:
+  - 
+  - 
+  -  (accepts )
+  - 
+  - 
+
+**Critical Info for New Agent**: 
+- **Google Sheets / Apps Script**: The user is having trouble getting the Expense Webhook to work. This is almost certainly a formatting issue inside their Google Sheet (Column M/N data validation or protection), as the backend payload logs showed the data being extracted correctly. Do not rebuild the backend parser for this; focus on the Apps Script or sheet setup.
+- **Invoice Renumbering**: Deleting an invoice triggers a backend re-sequence to keep IDs contiguous (, , etc.).
+- **SMTP**: The Send Mail feature uses the  config. Gmail requires App Passwords (which the user was instructed on).
+
+**documents and test reports created in this job**: 
+  - 
+  - 
+
+**Last 10 User Messages and any pending HUMAN messages**: 
+1. User asked for Helpdesk tab with Upload Invoice/Expense PDF buttons to push data to public Google sheets.
+2. Agent clarified needs via .
+3. User confirmed details.
+4. Agent built Helpdesk tab, backend parser update, and provided a Google Apps Script Webhook.
+5. User asked where to put the Webhook URL. Agent provided step-by-step instructions.
+6. User got angry, stating they aren't using Helpdesk software. Agent clarified that Helpdesk is just the tab name they requested and Apps Script is a free Google tool.
+7. User requested a different approach, then changed their mind and successfully opened the Apps Script editor.
+8. Agent provided the specific  Apps Script code.
+9. User reported Expense parsing works partially (Amount works, date is wrong, remarks missing). Agent debugged and provided updated script.
+10. **(PENDING)** User asked a new question regarding Leave: Milan applied leave on 13th july to 17th july admin approved it but its counted as sandwith leave because its between two weekend so why its not counted as sandwitch ?
+
+**Project Health Check:**
+Broken: Google Sheets Expense Apps Script (User-side configuration issue).
+Mocked: None.
+
+**3rd Party Integrations**:
+- Frankfurter API (Live FX rates) — Free, no key required.
+- Google Apps Script (Webhooks) — User configured.
+
+**Testing status**:
+  - Testing agent used after significant changes: YES
+  - Troubleshoot agent used after agent stuck in loop: NO
+  - Test files created: None
+  - Known regressions: None
+
+**Credentials to test flow**:
+- Admin:  / 
+- Employee:  / 
+
+**What agent forgot to execute**:
+- The agent was looking up the sandwich leave logic in  but the session ended before they could provide an answer or a fix to the user regarding Milan's July 13-17 leave.
+
+**Debugging checklist for current issue**:
+    Issue: Sandwich Leave Calculation (July 13-17)
+    Backend files to check: 
+    -  (Search for  or ).
+    - Determine if a 5-day continuous leave flanked by weekends should trigger the sandwich rule based on the existing logic. Explain the logic clearly to the user, and modify the code if the user confirms it's behaving contrary to their HR policy.</analysis>
