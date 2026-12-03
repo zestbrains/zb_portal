@@ -4,12 +4,14 @@ import { api } from '../../utils/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/card';
 import { Users, FolderKanban, AlertTriangle, CheckCircle, Clock, TrendingUp, TrendingDown, Award, Calendar, Cake, PartyPopper } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { AnniversaryCard } from '../../components/AnniversaryCard';
 
 export default function AdminDashboard({ user, onLogout }) {
   const [stats, setStats] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [holidays, setHolidays] = useState([]);
   const [birthdays, setBirthdays] = useState([]);
+  const [anniversaries, setAnniversaries] = useState([]);
   const [employeesOnLeave, setEmployeesOnLeave] = useState({ today: [], tomorrow: [] });
   const [loading, setLoading] = useState(true);
 
@@ -17,13 +19,15 @@ export default function AdminDashboard({ user, onLogout }) {
 
   const fetchData = async () => {
     try {
-      const [statsRes, analyticsRes, holidaysRes, birthdaysRes, leaveRes] = await Promise.all([
+      const [statsRes, analyticsRes, holidaysRes, birthdaysRes, leaveRes, annivRes] = await Promise.all([
         api.get('/dashboard/stats'),
         api.get('/dashboard/admin-analytics'),
         api.get('/holidays/upcoming'),
         api.get('/birthdays/upcoming'),
-        api.get('/dashboard/employees-on-leave')
+        api.get('/dashboard/employees-on-leave'),
+        api.get('/anniversaries/upcoming')
       ]);
+      setAnniversaries(annivRes.data);
       setStats(statsRes.data);
       setAnalytics(analyticsRes.data);
       setHolidays(holidaysRes.data);
@@ -327,7 +331,7 @@ export default function AdminDashboard({ user, onLogout }) {
             )}
 
             {/* Holidays & Birthdays */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-700">
@@ -375,6 +379,7 @@ export default function AdminDashboard({ user, onLogout }) {
                   ) : (<p className="text-slate-400 text-center py-4 text-sm">No upcoming birthdays</p>)}
                 </CardContent>
               </Card>
+              <AnniversaryCard anniversaries={anniversaries} formatDate={formatDate} />
             </div>
           </>
         )}

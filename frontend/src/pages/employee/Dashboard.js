@@ -4,22 +4,26 @@ import { api } from '../../utils/api';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/card';
 import { FolderKanban, CheckCircle, Clock, AlertTriangle, Calendar, TrendingUp, PartyPopper, Cake } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { AnniversaryCard } from '../../components/AnniversaryCard';
 
 export default function EmployeeDashboard({ user, onLogout }) {
   const [analytics, setAnalytics] = useState(null);
   const [holidays, setHolidays] = useState([]);
   const [birthdays, setBirthdays] = useState([]);
+  const [anniversaries, setAnniversaries] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { fetchAnalytics(); }, []);
 
   const fetchAnalytics = async () => {
     try {
-      const [analyticsRes, holidaysRes, birthdaysRes] = await Promise.all([
+      const [analyticsRes, holidaysRes, birthdaysRes, annivRes] = await Promise.all([
         api.get('/dashboard/employee-analytics'),
         api.get('/holidays/upcoming'),
-        api.get('/birthdays/upcoming')
+        api.get('/birthdays/upcoming'),
+        api.get('/anniversaries/upcoming')
       ]);
+      setAnniversaries(annivRes.data);
       setAnalytics(analyticsRes.data);
       setHolidays(holidaysRes.data);
       setBirthdays(birthdaysRes.data);
@@ -212,7 +216,7 @@ export default function EmployeeDashboard({ user, onLogout }) {
             </div>
 
             {/* Holidays & Birthdays */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-700"><PartyPopper size={16} className="text-indigo-500" /> Upcoming Holidays</CardTitle></CardHeader>
                 <CardContent>
@@ -246,6 +250,7 @@ export default function EmployeeDashboard({ user, onLogout }) {
                   ) : (<p className="text-slate-400 text-center py-4 text-sm">No upcoming birthdays</p>)}
                 </CardContent>
               </Card>
+              <AnniversaryCard anniversaries={anniversaries} formatDate={formatDate} />
             </div>
           </>
         )}

@@ -15,7 +15,8 @@ export default function Holidays({ user, onLogout }) {
   const [formData, setFormData] = useState({
     name: '',
     date: '',
-    description: ''
+    description: '',
+    type: 'free'
   });
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export default function Holidays({ user, onLogout }) {
     try {
       await api.post('/holidays', formData);
       toast.success('Holiday added successfully');
-      setFormData({ name: '', date: '', description: '' });
+      setFormData({ name: '', date: '', description: '', type: 'free' });
       setAddDialogOpen(false);
       fetchHolidays();
     } catch (error) {
@@ -56,6 +57,17 @@ export default function Holidays({ user, onLogout }) {
       fetchHolidays();
     } catch (error) {
       toast.error('Error deleting holiday');
+    }
+  };
+
+  const toggleType = async (holiday) => {
+    const next = holiday.type === 'paid' ? 'free' : 'paid';
+    try {
+      await api.put(`/holidays/${holiday.id}/type`, { type: next });
+      toast.success(`${holiday.name} set to ${next === 'paid' ? 'Paid (salary cut)' : 'Free'}`);
+      fetchHolidays();
+    } catch (error) {
+      toast.error('Error updating holiday type');
     }
   };
 
@@ -128,6 +140,7 @@ export default function Holidays({ user, onLogout }) {
                     <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Holiday Name</th>
                     <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Date</th>
                     <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Description</th>
+                    <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Type</th>
                     <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Status</th>
                     <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">Actions</th>
                   </tr>
@@ -140,6 +153,17 @@ export default function Holidays({ user, onLogout }) {
                         <td className="py-3 px-4 font-medium text-sm text-slate-800">{holiday.name}</td>
                         <td className="py-3 px-4 text-sm text-slate-600">{formatDate(holiday.date)}</td>
                         <td className="py-3 px-4 text-sm text-slate-500">{holiday.description || '-'}</td>
+                        <td className="py-3 px-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleType(holiday)}
+                            title="Click to switch Free / Paid"
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${holiday.type === 'paid' ? 'bg-rose-100 text-rose-700 border-rose-200 hover:bg-rose-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200'}`}
+                            data-testid={`holiday-type-toggle-${holiday.id}`}
+                          >
+                            {holiday.type === 'paid' ? 'Paid (salary cut)' : 'Free'}
+                          </button>
+                        </td>
                         <td className="py-3 px-4">
                           {upcoming ? (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-amber-100 text-amber-700 border-amber-200">
@@ -212,6 +236,23 @@ export default function Holidays({ user, onLogout }) {
                   placeholder="e.g., Festival of lights"
                   data-testid="holiday-description-input"
                 />
+              </div>
+              <div>
+                <Label>Holiday Type *</Label>
+                <div className="grid grid-cols-2 gap-2 mt-1.5">
+                  {[{ v: 'free', l: 'Free', d: 'No salary cut' }, { v: 'paid', l: 'Paid', d: "Cut that day's salary" }].map(o => (
+                    <button
+                      key={o.v}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, type: o.v })}
+                      className={`text-left p-3 rounded-lg border transition-colors ${formData.type === o.v ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-400'}`}
+                      data-testid={`holiday-type-${o.v}`}
+                    >
+                      <p className="text-sm font-semibold text-slate-800">{o.l}</p>
+                      <p className="text-xs text-slate-500">{o.d}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
               <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-800" data-testid="submit-holiday-btn">
                 Add Holiday

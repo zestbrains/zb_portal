@@ -131,14 +131,14 @@ def _fmt_date(date_str):
         from datetime import datetime
         dt = datetime.strptime(date_str.split('T')[0], "%Y-%m-%d")
         return dt.strftime("%d %B %Y")
-    except:
+    except Exception:
         return date_str
 
 
 def _fmt_salary(amount):
     try:
         return f"{float(amount):,.0f}"
-    except:
+    except Exception:
         return str(amount)
 
 
